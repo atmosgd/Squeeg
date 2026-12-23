@@ -7,7 +7,7 @@
   <script>
     const css = document.createElement('link');
     css.rel = 'stylesheet';
-    css.href = 'https://unpkg.com';
+    css.href = 'https://' + 'https://unpkg.com';
     document.head.appendChild(css);
   </script>
   <style>
@@ -127,9 +127,9 @@
     }
 
     async function initApp() {
-      await loadScript('https://jquery.com');
-      await loadScript('https://cloudflare.com');
-      await loadScript('https://unpkg.com');
+      await loadScript('https://' + 'https://jquery.com');
+      await loadScript('https://' + 'https://cloudflare.com');
+      await loadScript('https://' + 'https://unpkg.com');
 
       const game = new Chess();
       let board = null;
@@ -153,7 +153,7 @@
         "my cps is higher than ur elo",
         "brilliant",
         "good move because",
-        "fuck you"
+        "fuck you",
         "that move you made was almost as bad as the time Astro sacrificed his queen for a pawn",
         "chaos is a bum who had sex with a fox",
         "that move you made was a blunder I just know it",
@@ -311,7 +311,7 @@
         onDragStart: onDragStart,
         onDrop: onDrop,
         onSnapEnd: onSnapEnd,
-        pieceTheme: 'https://chessboardjs.com{piece}.png'
+        pieceTheme: 'https://' + 'https://chessboardjs.com{piece}.png'
       });
     }
 
