@@ -108,34 +108,133 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      background-color: #1f2428;
+      color: #ffffff;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px;
+    }
+    .container {
+      max-width: 440px;
+      width: 100%;
+      background: #2b3137;
+      border: 2px solid #00e5ff;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 0 24px rgba(0, 229, 255, 0.25);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .bot-name {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: #ffffff;
+    }
+    .elo-badge {
+      background: #00e5ff;
+      color: #11161a;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 800;
+    }
+    .chat-box {
+      background: #1f2428;
+      border: 1px solid #48525c;
+      border-radius: 8px;
+      padding: 12px;
+      min-height: 54px;
+      margin-bottom: 12px;
+      font-size: 0.95rem;
+      color: #e0f7fa;
+      display: flex;
+      align-items: center;
+    }
+    .chat-box.alert {
+      border-color: #ff4d4d;
+      background: #2b1619;
+      color: #ffb3b3;
+      font-weight: bold;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border: 2px solid #00e5ff;
+      margin-bottom: 12px;
+    }
+    .sq {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      aspect-ratio: 1 / 1;
+      overflow: hidden;
+      line-height: 1;
+      font-size: clamp(22px, 6.5vw, 36px);
+      cursor: pointer;
+      position: relative;
+    }
+    .light { background-color: #f0f4f8; }
+    .dark { background-color: #52606d; }
+    .selected { background-color: #00e5ff !important; }
+    .legal::after {
+      content: '';
+      width: 28%;
+      height: 28%;
+      background: rgba(0, 184, 212, 0.7);
+      border-radius: 50%;
+      position: absolute;
+    }
+    .w-piece {
+      color: #ffffff;
+      text-shadow: 0 0 3px #000, 0 0 3px #000, 0 2px 3px rgba(0,0,0,0.85);
+    }
+    .b-piece {
+      color: #161b20;
+      text-shadow: 0 0 2px rgba(255,255,255,0.5);
+    }
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
     }
     .btn-group { display: flex; gap: 8px; }
     button {
-      background: #7e22ce;
-      color: white;
+      background: #00e5ff;
+      color: #11161a;
       border: none;
       padding: 8px 14px;
       border-radius: 6px;
-      font-weight: bold;
+      font-weight: 800;
       cursor: pointer;
     }
-    button:hover { background: #9333ea; }
+    button:hover { background: #6effff; }
     button.resign-btn {
-      background: #4c1d95;
-      border: 1px solid #7e22ce;
+      background: #3e4750;
+      color: #ffffff;
+      border: 1px solid #00e5ff;
     }
+    button.resign-btn:hover { background: #4d5863; }
     .status {
       font-size: 0.85rem;
-      color: #a855f7;
+      color: #84ffff;
     }
   </style>
-</head>
-<body>
-  <div class="container">
-    <div class="header">
-      <div class="bot-name">Squeeg [Bobby Fischer Era]</div>
-      <div class="elo-badge">9999 ELO</div>
-    </div>
 
     <div id="chat" class="chat-box">
       Squeeg: "i'm literally 9999 elo bro now quit taking your sweet time and make a move"
