@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Squeeg Bot (9999 Elo)</title>
+  <script>
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = 'https://unpkg.com';
+    document.head.appendChild(css);
+  </script>
+  <style>
+    body {
+      background-color: #0d0914;
+      color: #f3e8ff;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px;
+    }
+    .container {
+      max-width: 440px;
+      width: 100%;
+      background: #171124;
+      border: 2px solid #7e22ce;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 0 25px rgba(147, 51, 234, 0.35);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .bot-name {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #d8b4fe;
+    }
+    .elo-badge {
+      background: #9333ea;
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: bold;
+    }
+    .chat-box {
+      background: #0d0914;
+      border: 1px solid #581c87;
+      border-radius: 8px;
+      padding: 12px;
+      min-height: 48px;
+      margin-bottom: 14px;
+      font-size: 0.95rem;
+      color: #e9d5ff;
+      display: flex;
+      align-items: center;
+    }
+    .chat-box.alert {
+      border-color: #ef4444;
+      background: #220b14;
+      color: #fca5a5;
+      font-weight: bold;
+    }
+    #board {
+      width: 100%;
+      margin-bottom: 14px;
+    }
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    button {
+      background: #7e22ce;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #9333ea;
+    }
+    .status {
+      font-size: 0.85rem;
+      color: #a855f7;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="bot-name">Squeeg [Bobby Fischer Era]</div>
+      <div class="elo-badge">9999 ELO</div>
+    </div>
+
+    <div id="chat" class="chat-box">
+      Squeeg: "i'm literally 9999 elo bro now quit taking your sweet time and make a move"
+    </div>
+
+    <div id="board"></div>
+
+    <div class="controls">
+      <span id="status" class="status">Your turn (White)</span>
+      <button onclick="resetGame()">New Game</button>
+    </div>
+  </div>
+
+  <script>
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.body.appendChild(s);
+      });
+    }
+
+    async function initApp() {
+      await loadScript('https://jquery.com');
+      await loadScript('https://cloudflare.com');
+      await loadScript('https://unpkg.com');
+
+      const game = new Chess();
+      let board = null;
+      const chatEl = document.getElementById('chat');
+      const statusEl = document.getElementById('status');
+
+      const deleteQuotes = [
+        "you didn't rake fast enough fuck you",
+        "fuck sum chal",
+        "that piece was over tapped so i deleted it",
+        "9999 elo grandmaster vision. ur piece is gone.",
+        "skill issue tbh you didn't need that anyway",
+        "bobby fischer told me to remove that"
+      ];
+
+      const normalQuotes = [
+        "fuck sum chal",
+        "calculated 40 moves ahead btw",
+        "f6 is theoretical perfection",
+        "u can't comprehend this 9999 elo setup",
+        "my cps is higher than ur elo",
+        "brilliant",
+        "good move because",
+        "fuck you"
+        "that move you made was almost as bad as the time Astro sacrificed his queen for a pawn",
+        "chaos is a bum who had sex with a fox",
+        "that move you made was a blunder I just know it",
+        "i love you rose",
+        "this game is for rose"
+      ];
+
+      const pieceValues = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+      function setChat(text, isDelete = false) {
+        chatEl.textContent = `Squeeg: "${text}"`;
+        if (isDelete) {
+          chatEl.classList.add('alert');
+        } else {
+          chatEl.classList.remove('alert');
+        }
+      }
+
+      function evaluateBoardForBlack(chessInstance) {
+        let score = 0;
+        const b = chessInstance.board();
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const piece = b[r][c];
+            if (piece) {
+              const val = pieceValues[piece.type];
+              score += piece.color === 'b' ? val : -val;
+            }
+          }
+        }
+        return score;
+      }
+
+      function deleteRandomWhitePiece() {
+        const whitePieces = [];
+        const b = game.board();
+        const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const piece = b[r][c];
+            if (piece && piece.color === 'w' && piece.type !== 'k') {
+              const square = files[c] + (8 - r);
+              const weight = pieceValues[piece.type];
+              for (let i = 0; i < weight; i++) {
+                whitePieces.push(square);
+              }
+            }
+          }
+        }
+
+        if (whitePieces.length === 0) return false;
+
+        const targetSquare = whitePieces[Math.floor(Math.random() * whitePieces.length)];
+        game.remove(targetSquare);
+        board.position(game.fen());
+
+        const quote = deleteQuotes[Math.floor(Math.random() * deleteQuotes.length)];
+        setChat(`${quote} [Deleted ${targetSquare.toUpperCase()}]`, true);
+        return true;
+      }
+
+      function makeSqueegMove() {
+        if (game.game_over()) return;
+
+        const moves = game.moves({ verbose: true });
+        if (moves.length === 0) return;
+
+        const currentEval = evaluateBoardForBlack(game);
+        const cheatChance = game.in_check() ? 0.55 : (currentEval < -2 ? 0.45 : 0.25);
+
+        if (Math.random() < cheatChance) {
+          deleteRandomWhitePiece();
+        } else {
+          const quote = normalQuotes[Math.floor(Math.random() * normalQuotes.length)];
+          setChat(quote, false);
+        }
+
+        const f6Move = moves.find(m => m.to === 'f6');
+        if (f6Move) {
+          game.move(f6Move);
+          board.position(game.fen());
+          updateStatus();
+          return;
+        }
+
+        let scoredMoves = moves.map(move => {
+          game.move(move);
+          const isMate = game.in_checkmate();
+          const score = evaluateBoardForBlack(game);
+          game.undo();
+          return { move, score: isMate ? 999 : score };
+        });
+
+        scoredMoves.sort((a, b) => a.score - b.score);
+
+        const worstPool = scoredMoves.slice(0, Math.min(3, scoredMoves.length));
+        const chosen = worstPool[Math.floor(Math.random() * worstPool.length)].move;
+
+        game.move(chosen);
+        board.position(game.fen());
+        updateStatus();
+      }
+
+      function onDragStart(source, piece) {
+        if (game.game_over()) return false;
+        if (piece.search(/^b/) !== -1) return false;
+      }
+
+      function onDrop(source, target) {
+        const move = game.move({
+          from: source,
+          to: target,
+          promotion: 'q'
+        });
+
+        if (move === null) return 'snapback';
+
+        updateStatus();
+        statusEl.textContent = 'Squeeg is calculating (9999 Elo)...';
+        window.setTimeout(makeSqueegMove, 450);
+      }
+
+      function onSnapEnd() {
+        board.position(game.fen());
+      }
+
+      function updateStatus() {
+        if (game.in_checkmate()) {
+          if (game.turn() === 'b') {
+            statusEl.textContent = 'You somehow checkmated him!';
+            setChat("doesn't count lol", true);
+          } else {
+            statusEl.textContent = 'Checkmate! Squeeg wins.';
+            setChat("ez 9999 elo diff", false);
+          }
+        } else if (game.in_draw()) {
+          statusEl.textContent = 'Draw!';
+          setChat("stalemate is a win for me actually", false);
+        } else {
+          statusEl.textContent = game.turn() === 'w' ? 'Your turn (White)' : 'Squeeg thinking...';
+        }
+      }
+
+      window.resetGame = function() {
+        game.reset();
+        board.start();
+        setChat("rematch? ur getting raked", false);
+        updateStatus();
+      };
+
+      board = Chessboard('board', {
+        draggable: true,
+        position: 'start',
+        onDragStart: onDragStart,
+        onDrop: onDrop,
+        onSnapEnd: onSnapEnd,
+        pieceTheme: 'https://chessboardjs.com{piece}.png'
+      });
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
