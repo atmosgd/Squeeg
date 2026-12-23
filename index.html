@@ -4,13 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Squeeg Bot (9999 Elo)</title>
-  <script>
-    const css = document.createElement('link');
-    css.rel = 'stylesheet';
-    css.href = 'https://' + 'https://unpkg.com';
-    document.head.appendChild(css);
-  </script>
   <style>
+    * { box-sizing: border-box; user-select: none; }
     body {
       background-color: #0d0914;
       color: #f3e8ff;
@@ -39,7 +34,7 @@
       margin-bottom: 12px;
     }
     .bot-name {
-      font-size: 1.25rem;
+      font-size: 1.2rem;
       font-weight: 800;
       color: #d8b4fe;
     }
@@ -56,8 +51,8 @@
       border: 1px solid #581c87;
       border-radius: 8px;
       padding: 12px;
-      min-height: 48px;
-      margin-bottom: 14px;
+      min-height: 54px;
+      margin-bottom: 12px;
       font-size: 0.95rem;
       color: #e9d5ff;
       display: flex;
@@ -69,26 +64,61 @@
       color: #fca5a5;
       font-weight: bold;
     }
-    #board {
+    .board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
       width: 100%;
-      margin-bottom: 14px;
+      aspect-ratio: 1 / 1;
+      border: 2px solid #581c87;
+      margin-bottom: 12px;
+    }
+    .sq {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(24px, 7vw, 38px);
+      cursor: pointer;
+      position: relative;
+    }
+    .light { background-color: #d8b4fe; }
+    .dark { background-color: #6b21a8; }
+    .selected { background-color: #facc15 !important; }
+    .legal::after {
+      content: '';
+      width: 28%;
+      height: 28%;
+      background: rgba(13, 9, 20, 0.45);
+      border-radius: 50%;
+      position: absolute;
+    }
+    .w-piece {
+      color: #ffffff;
+      text-shadow: 0 0 3px #000, 0 0 3px #000, 0 2px 3px rgba(0,0,0,0.8);
+    }
+    .b-piece {
+      color: #11081f;
+      text-shadow: 0 0 2px rgba(255,255,255,0.4);
     }
     .controls {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
     }
+    .btn-group { display: flex; gap: 8px; }
     button {
       background: #7e22ce;
       color: white;
       border: none;
-      padding: 8px 16px;
+      padding: 8px 14px;
       border-radius: 6px;
       font-weight: bold;
       cursor: pointer;
     }
-    button:hover {
-      background: #9333ea;
+    button:hover { background: #9333ea; }
+    button.resign-btn {
+      background: #4c1d95;
+      border: 1px solid #7e22ce;
     }
     .status {
       font-size: 0.85rem;
@@ -107,215 +137,628 @@
       Squeeg: "i'm literally 9999 elo bro now quit taking your sweet time and make a move"
     </div>
 
-    <div id="board"></div>
+    <div id="board" class="board"></div>
 
     <div class="controls">
       <span id="status" class="status">Your turn (White)</span>
-      <button onclick="resetGame()">New Game</button>
+      <div class="btn-group">
+        <button class="resign-btn" onclick="resignGame()">Resign</button>
+        <button onclick="resetGame()">New Game</button>
+      </div>
     </div>
   </div>
 
   <script>
-    function loadScript(src) {
-      return new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = src;
-        s.onload = resolve;
-        s.onerror = reject;
-        document.body.appendChild(s);
-      });
+    const SYMBOLS = {
+      P: '♟', N: '♞', B: '♝', R: '♜', Q: '♛', K: '♚',
+      p: '♟', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚'
+    };
+    const VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+    const deleteQuotes = [
+      "you didn't rake fast enough fuck you",
+      "fuck sum chal",
+      "that piece was over tapped so i deleted it",
+      "9999 elo grandmaster vision. ur piece is gone.",
+      "skill issue tbh you didn't need that anyway",
+      "bobby fischer told me to remove that"
+    ];
+
+    const normalQuotes = [
+      "fuck sum chal",
+      "calculated 40 moves ahead btw",
+      "f6 is theoretical perfection",
+      "u can't comprehend this 9999 elo setup",
+      "my cps is higher than ur elo",
+      "brilliant",
+      "good move because",
+      "fuck you",
+      "that move you made was almost as bad as the time Astro sacrificed his queen for a pawn",
+      "chaos is a bum who had sex with a fox",
+      "that move you made was a blunder I just know it",
+      "i love you rose",
+      "this game is for rose"
+    ];
+
+    let board = new Array();
+    let turn = 'w';
+    let selected = null;
+    let legalTargets = new Array();
+    let gameOver = false;
+
+    const boardEl = document.getElementById('board');
+    const chatEl = document.getElementById('chat');
+    const statusEl = document.getElementById('status');
+
+    function isWhite(p) { return p && p === p.toUpperCase(); }
+    function isBlack(p) { return p && p === p.toLowerCase(); }
+    function inBounds(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
+
+    function setChat(text, isDelete = false) {
+      chatEl.textContent = 'Squeeg: "' + text + '"';
+      chatEl.classList.toggle('alert', isDelete);
     }
 
-    async function initApp() {
-      await loadScript('https://' + 'https://jquery.com');
-      await loadScript('https://' + 'https://cloudflare.com');
-      await loadScript('https://' + 'https://unpkg.com');
-
-      const game = new Chess();
-      let board = null;
-      const chatEl = document.getElementById('chat');
-      const statusEl = document.getElementById('status');
-
-      const deleteQuotes = [
-        "you didn't rake fast enough fuck you",
-        "fuck sum chal",
-        "that piece was over tapped so i deleted it",
-        "9999 elo grandmaster vision. ur piece is gone.",
-        "skill issue tbh you didn't need that anyway",
-        "bobby fischer told me to remove that"
+    function initBoard() {
+      board = [
+        ['r','n','b','q','k','b','n','r'],
+        ['p','p','p','p','p','p','p','p'],
+        [null,null,null,null,null,null,null,null],
+        [null,null,null,null,null,null,null,null],
+        [null,null,null,null,null,null,null,null],
+        [null,null,null,null,null,null,null,null],
+        ['P','P','P','P','P','P','P','P'],
+        ['R','N','B','Q','K','B','N','R']
       ];
+      turn = 'w';
+      selected = null;
+      legalTargets = new Array();
+      gameOver = false;
+      render();
+    }
+    function getPseudoMoves(b, r, c) {
+      const p = b[r][c];
+      if (!p) return new Array();
+      const w = isWhite(p);
+      const type = p.toLowerCase();
+      const moves = new Array();
 
-      const normalQuotes = [
-        "fuck sum chal",
-        "calculated 40 moves ahead btw",
-        "f6 is theoretical perfection",
-        "u can't comprehend this 9999 elo setup",
-        "my cps is higher than ur elo",
-        "brilliant",
-        "good move because",
-        "fuck you",
-        "that move you made was almost as bad as the time Astro sacrificed his queen for a pawn",
-        "chaos is a bum who had sex with a fox",
-        "that move you made was a blunder I just know it",
-        "i love you rose",
-        "this game is for rose"
-      ];
-
-      const pieceValues = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-
-      function setChat(text, isDelete = false) {
-        chatEl.textContent = `Squeeg: "${text}"`;
-        if (isDelete) {
-          chatEl.classList.add('alert');
-        } else {
-          chatEl.classList.remove('alert');
+      const add = (tr, tc) => {
+        if (!inBounds(tr, tc)) return false;
+        const target = b[tr][tc];
+        if (!target) {
+          moves.push({ fr: r, fc: c, tr, tc });
+          return true;
         }
-      }
-
-      function evaluateBoardForBlack(chessInstance) {
-        let score = 0;
-        const b = chessInstance.board();
-        for (let r = 0; r < 8; r++) {
-          for (let c = 0; c < 8; c++) {
-            const piece = b[r][c];
-            if (piece) {
-              const val = pieceValues[piece.type];
-              score += piece.color === 'b' ? val : -val;
-            }
-          }
+        if (w ? isBlack(target) : isWhite(target)) {
+          moves.push({ fr: r, fc: c, tr, tc });
         }
-        return score;
-      }
-
-      function deleteRandomWhitePiece() {
-        const whitePieces = [];
-        const b = game.board();
-        const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-
-        for (let r = 0; r < 8; r++) {
-          for (let c = 0; c < 8; c++) {
-            const piece = b[r][c];
-            if (piece && piece.color === 'w' && piece.type !== 'k') {
-              const square = files[c] + (8 - r);
-              const weight = pieceValues[piece.type];
-              for (let i = 0; i < weight; i++) {
-                whitePieces.push(square);
-              }
-            }
-          }
-        }
-
-        if (whitePieces.length === 0) return false;
-
-        const targetSquare = whitePieces[Math.floor(Math.random() * whitePieces.length)];
-        game.remove(targetSquare);
-        board.position(game.fen());
-
-        const quote = deleteQuotes[Math.floor(Math.random() * deleteQuotes.length)];
-        setChat(`${quote} [Deleted ${targetSquare.toUpperCase()}]`, true);
-        return true;
-      }
-
-      function makeSqueegMove() {
-        if (game.game_over()) return;
-
-        const moves = game.moves({ verbose: true });
-        if (moves.length === 0) return;
-
-        const currentEval = evaluateBoardForBlack(game);
-        const cheatChance = game.in_check() ? 0.55 : (currentEval < -2 ? 0.45 : 0.25);
-
-        if (Math.random() < cheatChance) {
-          deleteRandomWhitePiece();
-        } else {
-          const quote = normalQuotes[Math.floor(Math.random() * normalQuotes.length)];
-          setChat(quote, false);
-        }
-
-        const f6Move = moves.find(m => m.to === 'f6');
-        if (f6Move) {
-          game.move(f6Move);
-          board.position(game.fen());
-          updateStatus();
-          return;
-        }
-
-        let scoredMoves = moves.map(move => {
-          game.move(move);
-          const isMate = game.in_checkmate();
-          const score = evaluateBoardForBlack(game);
-          game.undo();
-          return { move, score: isMate ? 999 : score };
-        });
-
-        scoredMoves.sort((a, b) => a.score - b.score);
-
-        const worstPool = scoredMoves.slice(0, Math.min(3, scoredMoves.length));
-        const chosen = worstPool[Math.floor(Math.random() * worstPool.length)].move;
-
-        game.move(chosen);
-        board.position(game.fen());
-        updateStatus();
-      }
-
-      function onDragStart(source, piece) {
-        if (game.game_over()) return false;
-        if (piece.search(/^b/) !== -1) return false;
-      }
-
-      function onDrop(source, target) {
-        const move = game.move({
-          from: source,
-          to: target,
-          promotion: 'q'
-        });
-
-        if (move === null) return 'snapback';
-
-        updateStatus();
-        statusEl.textContent = 'Squeeg is calculating (9999 Elo)...';
-        window.setTimeout(makeSqueegMove, 450);
-      }
-
-      function onSnapEnd() {
-        board.position(game.fen());
-      }
-
-      function updateStatus() {
-        if (game.in_checkmate()) {
-          if (game.turn() === 'b') {
-            statusEl.textContent = 'You somehow checkmated him!';
-            setChat("doesn't count lol", true);
-          } else {
-            statusEl.textContent = 'Checkmate! Squeeg wins.';
-            setChat("ez 9999 elo diff", false);
-          }
-        } else if (game.in_draw()) {
-          statusEl.textContent = 'Draw!';
-          setChat("stalemate is a win for me actually", false);
-        } else {
-          statusEl.textContent = game.turn() === 'w' ? 'Your turn (White)' : 'Squeeg thinking...';
-        }
-      }
-
-      window.resetGame = function() {
-        game.reset();
-        board.start();
-        setChat("rematch? ur getting raked", false);
-        updateStatus();
+        return false;
       };
 
-      board = Chessboard('board', {
-        draggable: true,
-        position: 'start',
-        onDragStart: onDragStart,
-        onDrop: onDrop,
-        onSnapEnd: onSnapEnd,
-        pieceTheme: 'https://' + 'https://chessboardjs.com{piece}.png'
-      });
+      if (type === 'p') {
+        const dir = w ? -1 : 1;
+        const startRow = w ? 6 : 1;
+        if (inBounds(r + dir, c) && !b[r + dir][c]) {
+          moves.push({ fr: r, fc: c, tr: r + dir, tc: c });
+          if (r === startRow && !b[r + 2 * dir][c]) {
+            moves.push({ fr: r, fc: c, tr: r + 2 * dir, tc: c });
+          }
+        }
+        const cols = [-1, 1];
+        for (let i = 0; i < cols.length; i++) {
+          const dc = cols[i];
+          const tr = r + dir, tc = c + dc;
+          if (inBounds(tr, tc) && b[tr][tc] && (w ? isBlack(b[tr][tc]) : isWhite(b[tr][tc]))) {
+            moves.push({ fr: r, fc: c, tr, tc });
+          }
+        }
+      } else if (type === 'n') {
+        const jumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+        for (let i = 0; i < jumps.length; i++) {
+          add(r + jumps[i][0], c + jumps[i][1]);
+        }
+      } else if (type === 'k') {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr || dc) add(r + dr, c + dc);
+          }
+        }
+      } else {
+        const dirs = new Array();
+        if (type === 'r' || type === 'q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+        if (type === 'b' || type === 'q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+        for (let i = 0; i < dirs.length; i++) {
+          const dr = dirs[i][0], dc = dirs[i][1];
+          let tr = r + dr, tc = c + dc;
+          while (add(tr, tc)) { tr += dr; tc += dc; }
+        }
+      }
+      return moves;
     }
 
-    initApp();
+    function applyMoveCopy(b, m) {
+      const copy = b.map(row => row.slice());
+      let piece = copy[m.fr][m.fc];
+      if (piece === 'P' && m.tr === 0) piece = 'Q';
+      if (piece === 'p' && m.tr === 7) piece = 'q';
+      copy[m.tr][m.tc] = piece;
+      copy[m.fr][m.fc] = null;
+      return copy;
+    }
+
+    function isKingInCheck(b, whiteKing) {
+      const kingChar = whiteKing ? 'K' : 'k';
+      let kr = -1, kc = -1;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (b[r][c] === kingChar) { kr = r; kc = c; }
+        }
+      }
+      if (kr === -1) return true;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = b[r][c];
+          if (p && (whiteKing ? isBlack(p) : isWhite(p))) {
+            const attacks = getPseudoMoves(b, r, c);
+            if (attacks.some(m => m.tr === kr && m.tc === kc)) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function getLegalMoves(b, whiteTurn) {
+      const all = new Array();
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = b[r][c];
+          if (p && (whiteTurn ? isWhite(p) : isBlack(p))) {
+            const pm = getPseudoMoves(b, r, c);
+            for (let i = 0; i < pm.length; i++) {
+              const m = pm[i];
+              const nextB = applyMoveCopy(b, m);
+              if (!isKingInCheck(nextB, whiteTurn)) all.push(m);
+            }
+          }
+        }
+      }
+      return all;
+    }
+
+    function evalBlack(b) {
+      let score = 0;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = b[r][c];
+          if (p) {
+            const v = VALUES[p.toLowerCase()];
+            score += isBlack(p) ? v : -v;
+          }
+        }
+      }
+      return score;
+    }
+
+    function sqName(r, c) {
+      return 'ABCDEFGH'[c] + (8 - r);
+    }
+
+    function deleteRandomWhitePiece() {
+      const pool = new Array();
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (isWhite(p) && p !== 'K') {
+            const w = VALUES[p.toLowerCase()];
+            for (let i = 0; i < w; i++) pool.push({ r, c });
+          }
+        }
+      }
+      if (!pool.length) return;
+      const victim = pool[Math.floor(Math.random() * pool.length)];
+      board[victim.r][victim.c] = null;
+      const quote = deleteQuotes[Math.floor(Math.random() * deleteQuotes.length)];
+      setChat(quote + " [Deleted " + sqName(victim.r, victim.c) + "]", true);
+    }
+
+    function squeegTurn() {
+      if (gameOver) return;
+      const moves = getLegalMoves(board, false);
+      if (!moves.length) {
+        gameOver = true;
+        if (isKingInCheck(board, false)) {
+          statusEl.textContent = 'You checkmated Squeeg!';
+          setChat("doesn't count lol", true);
+        } else {
+          statusEl.textContent = 'Stalemate!';
+          setChat("stalemate is a win for me actually", false);
+        }
+        render();
+        return;
+      }
+
+      const inCheck = isKingInCheck(board, false);
+      const cheatChance = inCheck ? 0.55 : (evalBlack(board) < -2 ? 0.45 : 0.25);
+
+      if (Math.random() < cheatChance) {
+        deleteRandomWhitePiece();
+      } else {
+        setChat(normalQuotes[Math.floor(Math.random() * normalQuotes.length)], false);
+      }
+
+      const f6 = moves.find(m => m.tr === 2 && m.tc === 5);
+      let chosen = f6;
+
+      if (!chosen) {
+        const scored = moves.map(m => {
+          const nb = applyMoveCopy(board, m);
+          const oppMoves = getLegalMoves(nb, true);
+          const matesWhite = oppMoves.length === 0 && isKingInCheck(nb, true);
+          return { m, score: matesWhite ? 999 : evalBlack(nb) };
+        });
+        scored.sort((a, b) => a.score - b.score);
+        const worst = scored.slice(0, Math.min(3, scored.length));
+        chosen = worst[Math.floor(Math.random() * worst.length)].m;
+      }
+
+      board = applyMoveCopy(board, chosen);
+      turn = 'w';
+
+      const whiteMoves = getLegalMoves(board, true);
+      if (!whiteMoves.length) {
+        gameOver = true;
+        if (isKingInCheck(board, true)) {
+          statusEl.textContent = 'Checkmate! Squeeg wins.';
+          setChat("ez 9999 elo diff", false);
+        } else {
+          statusEl.textContent = 'Stalemate!';
+          setChat("stalemate is a win for me actually", false);
+        }
+      } else {
+        statusEl.textContent = isKingInCheck(board, true) ? 'Check! Your turn (White)' : 'Your turn (White)';
+      }
+      render();
+    }
+
+    function onSquareClick(r, c) {
+      if (gameOver || turn !== 'w') return;
+
+      const targetMove = legalTargets.find(m => m.tr === r && m.tc === c);
+      if (targetMove) {
+        board = applyMoveCopy(board, targetMove);
+        selected = null;
+        legalTargets = new Array();
+        turn = 'b';
+        statusEl.textContent = 'Squeeg calculating (9999 Elo)...';
+        render();
+        setTimeout(squeegTurn, 400);
+        return;
+      }
+
+      if (isWhite(board[r][c])) {
+        selected = { r, c };
+        legalTargets = getLegalMoves(board, true).filter(m => m.fr === r && m.fc === c);
+      } else {
+        selected = null;
+        legalTargets = new Array();
+      }
+      render();
+    }
+
+    function render() {
+      boardEl.innerHTML = '';
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const sq = document.createElement('div');
+          sq.className = 'sq ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+          if (selected && selected.r === r && selected.c === c) sq.classList.add('selected');
+          if (legalTargets.some(m => m.tr === r && m.tc === c)) sq.classList.add('legal');
+
+          const p = board[r][c];
+          if (p) {
+            const span = document.createElement('span');
+            span.textContent = SYMBOLS[p];
+            span.className = isWhite(p) ? 'w-piece' : 'b-piece';
+            sq.appendChild(span);
+          }
+
+          sq.onclick = () => onSquareClick(r, c);
+          boardEl.appendChild(sq);
+        }
+      }
+    }
+
+    function resignGame() {
+      if (gameOver) return;
+      gameOver = true;
+      selected = null;
+      legalTargets = new Array();
+      statusEl.textContent = 'You resigned.';
+      setChat("bro rage quit against 9999 elo 😭", true);
+      render();
+    }
+
+    function resetGame() {
+      initBoard();
+      setChat("rematch? ur getting raked", false);
+      statusEl.textContent = 'Your turn (White)';
+    }
+
+    initBoard();
+  </script>
+</body>
+</html>
+    function getPseudoMoves(b, r, c) {
+      const p = b[r][c];
+      if (!p) return new Array();
+      const w = isWhite(p);
+      const type = p.toLowerCase();
+      const moves = new Array();
+
+      const add = (tr, tc) => {
+        if (!inBounds(tr, tc)) return false;
+        const target = b[tr][tc];
+        if (!target) {
+          moves.push({ fr: r, fc: c, tr, tc });
+          return true;
+        }
+        if (w ? isBlack(target) : isWhite(target)) {
+          moves.push({ fr: r, fc: c, tr, tc });
+        }
+        return false;
+      };
+
+      if (type === 'p') {
+        const dir = w ? -1 : 1;
+        const startRow = w ? 6 : 1;
+        if (inBounds(r + dir, c) && !b[r + dir][c]) {
+          moves.push({ fr: r, fc: c, tr: r + dir, tc: c });
+          if (r === startRow && !b[r + 2 * dir][c]) {
+            moves.push({ fr: r, fc: c, tr: r + 2 * dir, tc: c });
+          }
+        }
+        const cols = [-1, 1];
+        for (let i = 0; i < cols.length; i++) {
+          const dc = cols[i];
+          const tr = r + dir, tc = c + dc;
+          if (inBounds(tr, tc) && b[tr][tc] && (w ? isBlack(b[tr][tc]) : isWhite(b[tr][tc]))) {
+            moves.push({ fr: r, fc: c, tr, tc });
+          }
+        }
+      } else if (type === 'n') {
+        const jumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+        for (let i = 0; i < jumps.length; i++) {
+          add(r + jumps[i][0], c + jumps[i][1]);
+        }
+      } else if (type === 'k') {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr || dc) add(r + dr, c + dc);
+          }
+        }
+      } else {
+        const dirs = new Array();
+        if (type === 'r' || type === 'q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+        if (type === 'b' || type === 'q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+        for (let i = 0; i < dirs.length; i++) {
+          const dr = dirs[i][0], dc = dirs[i][1];
+          let tr = r + dr, tc = c + dc;
+          while (add(tr, tc)) { tr += dr; tc += dc; }
+        }
+      }
+      return moves;
+    }
+
+    function applyMoveCopy(b, m) {
+      const copy = b.map(row => row.slice());
+      let piece = copy[m.fr][m.fc];
+      if (piece === 'P' && m.tr === 0) piece = 'Q';
+      if (piece === 'p' && m.tr === 7) piece = 'q';
+      copy[m.tr][m.tc] = piece;
+      copy[m.fr][m.fc] = null;
+      return copy;
+    }
+
+    function isKingInCheck(b, whiteKing) {
+      const kingChar = whiteKing ? 'K' : 'k';
+      let kr = -1, kc = -1;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (b[r][c] === kingChar) { kr = r; kc = c; }
+        }
+      }
+      if (kr === -1) return true;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = b[r][c];
+          if (p && (whiteKing ? isBlack(p) : isWhite(p))) {
+            const attacks = getPseudoMoves(b, r, c);
+            if (attacks.some(m => m.tr === kr && m.tc === kc)) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function getLegalMoves(b, whiteTurn) {
+      const all = new Array();
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = b[r][c];
+          if (p && (whiteTurn ? isWhite(p) : isBlack(p))) {
+            const pm = getPseudoMoves(b, r, c);
+            for (let i = 0; i < pm.length; i++) {
+              const m = pm[i];
+              const nextB = applyMoveCopy(b, m);
+              if (!isKingInCheck(nextB, whiteTurn)) all.push(m);
+            }
+          }
+        }
+      }
+      return all;
+    }
+
+    function evalBlack(b) {
+      let score = 0;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = b[r][c];
+          if (p) {
+            const v = VALUES[p.toLowerCase()];
+            score += isBlack(p) ? v : -v;
+          }
+        }
+      }
+      return score;
+    }
+
+    function sqName(r, c) {
+      return 'ABCDEFGH'[c] + (8 - r);
+    }
+
+    function deleteRandomWhitePiece() {
+      const pool = new Array();
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (isWhite(p) && p !== 'K') {
+            const w = VALUES[p.toLowerCase()];
+            for (let i = 0; i < w; i++) pool.push({ r, c });
+          }
+        }
+      }
+      if (!pool.length) return;
+      const victim = pool[Math.floor(Math.random() * pool.length)];
+      board[victim.r][victim.c] = null;
+      const quote = deleteQuotes[Math.floor(Math.random() * deleteQuotes.length)];
+      setChat(quote + " [Deleted " + sqName(victim.r, victim.c) + "]", true);
+    }
+
+    function squeegTurn() {
+      if (gameOver) return;
+      const moves = getLegalMoves(board, false);
+      if (!moves.length) {
+        gameOver = true;
+        if (isKingInCheck(board, false)) {
+          statusEl.textContent = 'You checkmated Squeeg!';
+          setChat("doesn't count lol", true);
+        } else {
+          statusEl.textContent = 'Stalemate!';
+          setChat("stalemate is a win for me actually", false);
+        }
+        render();
+        return;
+      }
+
+      const inCheck = isKingInCheck(board, false);
+      const cheatChance = inCheck ? 0.55 : (evalBlack(board) < -2 ? 0.45 : 0.25);
+
+      if (Math.random() < cheatChance) {
+        deleteRandomWhitePiece();
+      } else {
+        setChat(normalQuotes[Math.floor(Math.random() * normalQuotes.length)], false);
+      }
+
+      const f6 = moves.find(m => m.tr === 2 && m.tc === 5);
+      let chosen = f6;
+
+      if (!chosen) {
+        const scored = moves.map(m => {
+          const nb = applyMoveCopy(board, m);
+          const oppMoves = getLegalMoves(nb, true);
+          const matesWhite = oppMoves.length === 0 && isKingInCheck(nb, true);
+          return { m, score: matesWhite ? 999 : evalBlack(nb) };
+        });
+        scored.sort((a, b) => a.score - b.score);
+        const worst = scored.slice(0, Math.min(3, scored.length));
+        chosen = worst[Math.floor(Math.random() * worst.length)].m;
+      }
+
+      board = applyMoveCopy(board, chosen);
+      turn = 'w';
+
+      const whiteMoves = getLegalMoves(board, true);
+      if (!whiteMoves.length) {
+        gameOver = true;
+        if (isKingInCheck(board, true)) {
+          statusEl.textContent = 'Checkmate! Squeeg wins.';
+          setChat("ez 9999 elo diff", false);
+        } else {
+          statusEl.textContent = 'Stalemate!';
+          setChat("stalemate is a win for me actually", false);
+        }
+      } else {
+        statusEl.textContent = isKingInCheck(board, true) ? 'Check! Your turn (White)' : 'Your turn (White)';
+      }
+      render();
+    }
+
+    function onSquareClick(r, c) {
+      if (gameOver || turn !== 'w') return;
+
+      const targetMove = legalTargets.find(m => m.tr === r && m.tc === c);
+      if (targetMove) {
+        board = applyMoveCopy(board, targetMove);
+        selected = null;
+        legalTargets = new Array();
+        turn = 'b';
+        statusEl.textContent = 'Squeeg calculating (9999 Elo)...';
+        render();
+        setTimeout(squeegTurn, 400);
+        return;
+      }
+
+      if (isWhite(board[r][c])) {
+        selected = { r, c };
+        legalTargets = getLegalMoves(board, true).filter(m => m.fr === r && m.fc === c);
+      } else {
+        selected = null;
+        legalTargets = new Array();
+      }
+      render();
+    }
+
+    function render() {
+      boardEl.innerHTML = '';
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const sq = document.createElement('div');
+          sq.className = 'sq ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+          if (selected && selected.r === r && selected.c === c) sq.classList.add('selected');
+          if (legalTargets.some(m => m.tr === r && m.tc === c)) sq.classList.add('legal');
+
+          const p = board[r][c];
+          if (p) {
+            const span = document.createElement('span');
+            span.textContent = SYMBOLS[p];
+            span.className = isWhite(p) ? 'w-piece' : 'b-piece';
+            sq.appendChild(span);
+          }
+
+          sq.onclick = () => onSquareClick(r, c);
+          boardEl.appendChild(sq);
+        }
+      }
+    }
+
+    function resignGame() {
+      if (gameOver) return;
+      gameOver = true;
+      selected = null;
+      legalTargets = new Array();
+      statusEl.textContent = 'You resigned.';
+      setChat("bro rage quit against 9999 elo 😭", true);
+      render();
+    }
+
+    function resetGame() {
+      initBoard();
+      setChat("rematch? ur getting raked", false);
+      statusEl.textContent = 'Your turn (White)';
+    }
+
+    initBoard();
   </script>
 </body>
 </html>
