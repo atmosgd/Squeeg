@@ -59,12 +59,12 @@
       align-items: center;
     }
     .chat-box.alert {
-      border-color: #ef444ṛ4;
+      border-color: #ef4444;
       background: #220b14;
       color: #fca5a5;
       font-weight: bold;
     }
-      .board {
+    .board {
       display: grid;
       grid-template-columns: repeat(8, 1fr);
       grid-template-rows: repeat(8, 1fr);
@@ -353,292 +353,27 @@
       for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
           const p = board[r][c];
-          if (isWhite(p) && p !== 'K') {
-            const w = VALUES[p.toLowerCase()];
-            for (let i = 0; i < w; i++) pool.push({ r, c });
+          if (isWhite(p)) {
+            const w = p === 'K' ? 1 : VALUES[p.toLowerCase()];
+            for (let i = 0; i < w; i++) pool.push({ r, c, isKing: p === 'K' });
           }
         }
       }
-      if (!pool.length) return;
+      if (!pool.length) return false;
       const victim = pool[Math.floor(Math.random() * pool.length)];
       board[victim.r][victim.c] = null;
       const quote = deleteQuotes[Math.floor(Math.random() * deleteQuotes.length)];
       setChat(quote + " [Deleted " + sqName(victim.r, victim.c) + "]", true);
-    }
 
-    function squeegTurn() {
-      if (gameOver) return;
-      const moves = getLegalMoves(board, false);
-      if (!moves.length) {
+      if (victim.isKing) {
         gameOver = true;
-        if (isKingInCheck(board, false)) {
-          statusEl.textContent = 'You checkmated Squeeg!';
-          setChat("doesn't count lol", true);
-        } else {
-          statusEl.textContent = 'Stalemate!';
-          setChat("stalemate is a win for me actually", false);
-        }
+        statusEl.textContent = 'King deleted! Squeeg wins.';
         render();
-        return;
-      }
-
-      const inCheck = isKingInCheck(board, false);
-      const cheatChance = inCheck ? 0.55 : (evalBlack(board) < -2 ? 0.45 : 0.25);
-
-      if (Math.random() < cheatChance) {
-        deleteRandomWhitePiece();
-      } else {
-        setChat(normalQuotes[Math.floor(Math.random() * normalQuotes.length)], false);
-      }
-
-      const f6 = moves.find(m => m.tr === 2 && m.tc === 5);
-      let chosen = f6;
-
-      if (!chosen) {
-        const scored = moves.map(m => {
-          const nb = applyMoveCopy(board, m);
-          const oppMoves = getLegalMoves(nb, true);
-          const matesWhite = oppMoves.length === 0 && isKingInCheck(nb, true);
-          return { m, score: matesWhite ? 999 : evalBlack(nb) };
-        });
-        scored.sort((a, b) => a.score - b.score);
-        const worst = scored.slice(0, Math.min(3, scored.length));
-        chosen = worst[Math.floor(Math.random() * worst.length)].m;
-      }
-
-      board = applyMoveCopy(board, chosen);
-      turn = 'w';
-
-      const whiteMoves = getLegalMoves(board, true);
-      if (!whiteMoves.length) {
-        gameOver = true;
-        if (isKingInCheck(board, true)) {
-          statusEl.textContent = 'Checkmate! Squeeg wins.';
-          setChat("ez 9999 elo diff", false);
-        } else {
-          statusEl.textContent = 'Stalemate!';
-          setChat("stalemate is a win for me actually", false);
-        }
-      } else {
-        statusEl.textContent = isKingInCheck(board, true) ? 'Check! Your turn (White)' : 'Your turn (White)';
-      }
-      render();
-    }
-
-    function onSquareClick(r, c) {
-      if (gameOver || turn !== 'w') return;
-
-      const targetMove = legalTargets.find(m => m.tr === r && m.tc === c);
-      if (targetMove) {
-        board = applyMoveCopy(board, targetMove);
-        selected = null;
-        legalTargets = new Array();
-        turn = 'b';
-        statusEl.textContent = 'Squeeg calculating (9999 Elo)...';
-        render();
-        setTimeout(squeegTurn, 400);
-        return;
-      }
-
-      if (isWhite(board[r][c])) {
-        selected = { r, c };
-        legalTargets = getLegalMoves(board, true).filter(m => m.fr === r && m.fc === c);
-      } else {
-        selected = null;
-        legalTargets = new Array();
-      }
-      render();
-    }
-
-    function render() {
-      boardEl.innerHTML = '';
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          const sq = document.createElement('div');
-          sq.className = 'sq ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
-          if (selected && selected.r === r && selected.c === c) sq.classList.add('selected');
-          if (legalTargets.some(m => m.tr === r && m.tc === c)) sq.classList.add('legal');
-
-          const p = board[r][c];
-          if (p) {
-            const span = document.createElement('span');
-            span.textContent = SYMBOLS[p];
-            span.className = isWhite(p) ? 'w-piece' : 'b-piece';
-            sq.appendChild(span);
-          }
-
-          sq.onclick = () => onSquareClick(r, c);
-          boardEl.appendChild(sq);
-        }
-      }
-    }
-
-    function resignGame() {
-      if (gameOver) return;
-      gameOver = true;
-      selected = null;
-      legalTargets = new Array();
-      statusEl.textContent = 'You resigned.';
-      setChat("bro rage quit against 9999 elo 😭", true);
-      render();
-    }
-
-    function resetGame() {
-      initBoard();
-      setChat("rematch? ur getting raked", false);
-      statusEl.textContent = 'Your turn (White)';
-    }
-
-    initBoard();
-  </script>
-</body>
-</html>
-    function getPseudoMoves(b, r, c) {
-      const p = b[r][c];
-      if (!p) return new Array();
-      const w = isWhite(p);
-      const type = p.toLowerCase();
-      const moves = new Array();
-
-      const add = (tr, tc) => {
-        if (!inBounds(tr, tc)) return false;
-        const target = b[tr][tc];
-        if (!target) {
-          moves.push({ fr: r, fc: c, tr, tc });
-          return true;
-        }
-        if (w ? isBlack(target) : isWhite(target)) {
-          moves.push({ fr: r, fc: c, tr, tc });
-        }
-        return false;
-      };
-
-      if (type === 'p') {
-        const dir = w ? -1 : 1;
-        const startRow = w ? 6 : 1;
-        if (inBounds(r + dir, c) && !b[r + dir][c]) {
-          moves.push({ fr: r, fc: c, tr: r + dir, tc: c });
-          if (r === startRow && !b[r + 2 * dir][c]) {
-            moves.push({ fr: r, fc: c, tr: r + 2 * dir, tc: c });
-          }
-        }
-        const cols = [-1, 1];
-        for (let i = 0; i < cols.length; i++) {
-          const dc = cols[i];
-          const tr = r + dir, tc = c + dc;
-          if (inBounds(tr, tc) && b[tr][tc] && (w ? isBlack(b[tr][tc]) : isWhite(b[tr][tc]))) {
-            moves.push({ fr: r, fc: c, tr, tc });
-          }
-        }
-      } else if (type === 'n') {
-        const jumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
-        for (let i = 0; i < jumps.length; i++) {
-          add(r + jumps[i][0], c + jumps[i][1]);
-        }
-      } else if (type === 'k') {
-        for (let dr = -1; dr <= 1; dr++) {
-          for (let dc = -1; dc <= 1; dc++) {
-            if (dr || dc) add(r + dr, c + dc);
-          }
-        }
-      } else {
-        const dirs = new Array();
-        if (type === 'r' || type === 'q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
-        if (type === 'b' || type === 'q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
-        for (let i = 0; i < dirs.length; i++) {
-          const dr = dirs[i][0], dc = dirs[i][1];
-          let tr = r + dr, tc = c + dc;
-          while (add(tr, tc)) { tr += dr; tc += dc; }
-        }
-      }
-      return moves;
-    }
-
-    function applyMoveCopy(b, m) {
-      const copy = b.map(row => row.slice());
-      let piece = copy[m.fr][m.fc];
-      if (piece === 'P' && m.tr === 0) piece = 'Q';
-      if (piece === 'p' && m.tr === 7) piece = 'q';
-      copy[m.tr][m.tc] = piece;
-      copy[m.fr][m.fc] = null;
-      return copy;
-    }
-
-    function isKingInCheck(b, whiteKing) {
-      const kingChar = whiteKing ? 'K' : 'k';
-      let kr = -1, kc = -1;
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          if (b[r][c] === kingChar) { kr = r; kc = c; }
-        }
-      }
-      if (kr === -1) return true;
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          const p = b[r][c];
-          if (p && (whiteKing ? isBlack(p) : isWhite(p))) {
-            const attacks = getPseudoMoves(b, r, c);
-            if (attacks.some(m => m.tr === kr && m.tc === kc)) return true;
-          }
-        }
+        return true;
       }
       return false;
     }
 
-    function getLegalMoves(b, whiteTurn) {
-      const all = new Array();
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          const p = b[r][c];
-          if (p && (whiteTurn ? isWhite(p) : isBlack(p))) {
-            const pm = getPseudoMoves(b, r, c);
-            for (let i = 0; i < pm.length; i++) {
-              const m = pm[i];
-              const nextB = applyMoveCopy(b, m);
-              if (!isKingInCheck(nextB, whiteTurn)) all.push(m);
-            }
-          }
-        }
-      }
-      return all;
-    }
-
-    function evalBlack(b) {
-      let score = 0;
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          const p = b[r][c];
-          if (p) {
-            const v = VALUES[p.toLowerCase()];
-            score += isBlack(p) ? v : -v;
-          }
-        }
-      }
-      return score;
-    }
-
-    function sqName(r, c) {
-      return 'ABCDEFGH'[c] + (8 - r);
-    }
-
-    function deleteRandomWhitePiece() {
-      const pool = new Array();
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          const p = board[r][c];
-          if (isWhite(p) && p !== 'K') {
-            const w = VALUES[p.toLowerCase()];
-            for (let i = 0; i < w; i++) pool.push({ r, c });
-          }
-        }
-      }
-      if (!pool.length) return;
-      const victim = pool[Math.floor(Math.random() * pool.length)];
-      board[victim.r][victim.c] = null;
-      const quote = deleteQuotes[Math.floor(Math.random() * deleteQuotes.length)];
-      setChat(quote + " [Deleted " + sqName(victim.r, victim.c) + "]", true);
-    }
-
     function squeegTurn() {
       if (gameOver) return;
       const moves = getLegalMoves(board, false);
@@ -659,7 +394,8 @@
       const cheatChance = inCheck ? 0.55 : (evalBlack(board) < -2 ? 0.45 : 0.25);
 
       if (Math.random() < cheatChance) {
-        deleteRandomWhitePiece();
+        const kingDeleted = deleteRandomWhitePiece();
+        if (kingDeleted) return;
       } else {
         setChat(normalQuotes[Math.floor(Math.random() * normalQuotes.length)], false);
       }
